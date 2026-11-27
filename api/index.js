@@ -7,6 +7,7 @@ export default {
     }
     return portal.fetch(request, {
       SUPABASE_URL: process.env.SUPABASE_URL,
+      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
       SUPABASE_PUBLISHABLE_KEY: process.env.SUPABASE_PUBLISHABLE_KEY,
     });
   },
