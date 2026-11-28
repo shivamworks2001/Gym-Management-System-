@@ -4,7 +4,7 @@ import { JSDOM } from 'jsdom';
 import portal from '../worker/index.js';
 
 for (const failure of [false, true]) test(`Create gym click shows ${failure ? 'server error' : 'success'} and submits once`, async () => {
-  const html = await (await portal.fetch(new Request('https://portal.test/'), {})).text();
+  const html = await (await portal.fetch(new Request('https://portal.test/admin'), {})).text();
   const requests = [];
   const dom = new JSDOM(html, { url: 'https://portal.test/', runScripts: 'dangerously', beforeParse(window) {
     window.AbortSignal = AbortSignal;
