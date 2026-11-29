@@ -22,7 +22,11 @@ for (const failure of [false, true]) test(`Create gym click shows ${failure ? 's
   window.Add();
   const form = window.document.querySelector('#gf');
   for (const input of form.querySelectorAll('input')) input.value = input.type === 'date' ? (input.name.includes('end') ? '2027-11-28' : '2026-11-28') : input.name.includes('email') ? 'test@example.com' : 'Test';
-  const button = form.querySelector('button');
+  for (const input of form.querySelectorAll('[autocomplete=new-password]')) input.value='Test-password-123';
+  const toggle=form.querySelector('[data-password]');toggle.click();
+  assert.equal(form.querySelector('#super-password').type,'text');toggle.click();
+  assert.equal(form.querySelector('#super-password').type,'password');
+  const button = form.querySelector('button:not([type="button"])');
   button.click();
   button.click();
   await new Promise(resolve => setImmediate(resolve));
