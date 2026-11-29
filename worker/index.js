@@ -4,9 +4,12 @@ import { registerWithPassword } from './password-onboarding.js';
 const J=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const C=r=>(r.headers.get('cookie')||'').match(/forge_session=([^;]+)/)?.[1];
 async function SB(e,path,token,options={}){
- const response=await fetch((e.SUPABASE_URL||'https://qabsceohuzbjdblwxzxs.supabase.co')+path,{...options,headers:{apikey:e.SUPABASE_PUBLISHABLE_KEY||'sb_publishable_IxwusqvgHwyTAPVZUXyZ-A_CzluHF5K','Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...options.headers}});
+ const key=e.SUPABASE_PUBLISHABLE_KEY||'sb_publishable_IxwusqvgHwyTAPVZUXyZ-A_CzluHF5K';
+ // Legacy JWT API keys require a bearer header; modern sb_secret keys use apikey only.
+ const bearer=token||(key.startsWith('eyJ')?key:null);
+ const response=await fetch((e.SUPABASE_URL||'https://qabsceohuzbjdblwxzxs.supabase.co')+path,{...options,headers:{apikey:key,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{}),...options.headers}});
  const data=await response.json().catch(()=>null);
- if(!response.ok){const error=new Error(response.status===401?'Session expired or invalid credentials.':response.status===403?'Access denied. Apply the Supabase access migration.':data?.message||data?.msg||'Supabase request failed');error.status=response.status;throw error;}return data;
+ if(!response.ok){const error=new Error(response.status===401?'Session expired or invalid credentials.':data?.message||data?.msg||data?.error_description||'Supabase request failed');error.status=response.status;throw error;}return data;
 }
 async function U(r,e){
  const token=C(r);if(!token)return null;

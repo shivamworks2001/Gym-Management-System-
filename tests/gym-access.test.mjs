@@ -44,6 +44,6 @@ test('landing links point to distinct login routes and gym login displays server
   assert.ok(landing.window.document.querySelector('a[href="/gym/login"]'));
   landing.window.close();
   const dom=new JSDOM(gymPage,{url:'https://portal.test/gym/login',runScripts:'dangerously',beforeParse(w){w.AbortSignal=AbortSignal;w.fetch=async()=>({ok:false,json:async()=>({error:'Gym access is unavailable.'})});}});
-  const d=dom.window.document;d.querySelector('#email').value='owner@example.com';d.querySelector('#password').value='test-password';d.querySelector('button').click();
+  const d=dom.window.document;d.querySelector('#email').value='owner@example.com';d.querySelector('#password').value='test-password';d.querySelector('#toggle-password').click();assert.equal(d.querySelector('#password').type,'text');d.querySelector('#toggle-password').click();assert.equal(d.querySelector('#password').type,'password');d.querySelector('button[type=submit]').click();
   await new Promise(resolve=>setImmediate(resolve));assert.match(d.querySelector('#message').textContent,/Gym access is unavailable/);assert.equal(d.querySelector('button').disabled,false);dom.window.close();
 });
