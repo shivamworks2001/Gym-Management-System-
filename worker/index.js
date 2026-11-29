@@ -1,4 +1,5 @@
-import { gymApi, landingPage, gymPage } from './gym-access.js';
+import { gymApi, gymPage } from './gym-access.js';
+import { landingPage } from './landing.js';
 const J=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
 const C=r=>(r.headers.get('cookie')||'').match(/forge_session=([^;]+)/)?.[1];
 async function SB(e,path,token,options={}){
