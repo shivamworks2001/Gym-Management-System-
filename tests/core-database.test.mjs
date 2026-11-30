@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+test('core database: transactions, renewals, freezing, branch and tenant isolation',async()=>{
+ const db=new PGlite();
+ try{
+ await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.uid',true),'')::uuid $$;
+ create table public.tenants(id uuid primary key,status text);create table public.tenant_users(id uuid primary key,tenant_id uuid,auth_user_id uuid,name text,role text,status text);create table public.tenant_settings(tenant_id uuid,currency text,timezone text);
+ insert into tenants values('11111111-1111-4111-8111-111111111111','active'),('22222222-2222-4222-8222-222222222222','active');
+ insert into tenant_users values('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','Owner','Super Admin','active'),('55555555-5555-4555-8555-555555555555','22222222-2222-4222-8222-222222222222','66666666-6666-4666-8666-666666666666','Other','Super Admin','active');`);
+ await db.exec(await readFile(new URL('../supabase/migrations/202611300005_gym_core.sql',import.meta.url),'utf8'));
+ await db.exec(`set app.uid='44444444-4444-4444-8444-444444444444'`);
+ const call=async(fn,a,b)=>(await db.query(`select public.${fn}($1,$2::jsonb) as result`,[a,JSON.stringify(b)])).rows[0].result;
+ const context=await call('gym_core_read','context',{});const branch=context.branches[0].id;
+ const member=await call('gym_core_write','member_save',{branch_id:branch,first_name:'Test',mobile:'1234567890',status:'active'});
+ await assert.rejects(call('gym_core_write','member_save',{branch_id:branch,first_name:'Duplicate',mobile:'1234567890'}));
+ const plan=await call('gym_core_write','plan_save',{name:'Monthly',code:'M1',duration_type:'months',duration_value:1,price:100,registration_fee:10,tax_percent:10,max_freeze_days:7});
+ const today=(await db.query('select current_date::text as day')).rows[0].day;
+ const request={member_id:member.id,plan_id:plan.id,start_date:today,amount_paid:20,method:'cash',request_id:'77777777-7777-4777-8777-777777777777'};
+ const sub=await call('gym_core_write','assign',request);assert.equal(Number(sub.total),121);
+ assert.equal((await call('gym_core_write','assign',request)).id,sub.id);
+ await assert.rejects(call('gym_core_write','payment',{id:sub.id,amount:102,method:'cash',request_id:'88888888-8888-4888-8888-888888888888'}));
+ await call('gym_core_write','payment',{id:sub.id,amount:101,method:'cash',request_id:'88888888-8888-4888-8888-888888888888'});
+ await call('gym_core_write','payment',{id:sub.id,amount:101,method:'cash',request_id:'88888888-8888-4888-8888-888888888888'});
+ const end=(await db.query("select (current_date+2)::text as day")).rows[0].day;
+ await call('gym_core_write','freeze',{id:sub.id,start_date:today,end_date:end,reason:'Travel'});
+ assert.equal((await call('gym_core_read','subscriptions',{})).rows[0].status,'frozen');
+ await assert.rejects(call('gym_core_write','freeze',{id:sub.id,start_date:today,end_date:end,reason:'Overlap'}));
+ await call('gym_core_write','resume',{id:sub.id});
+ const renewed=await call('gym_core_write','renew',{...request,request_id:'99999999-9999-4999-8999-999999999999',previous_id:sub.id,amount_paid:0});
+ assert.notEqual(renewed.id,sub.id);assert.ok(renewed.start_date>sub.end_date);
+ const dashboard=await call('gym_core_read','dashboard',{});assert.equal(dashboard.stats.total_members,1);assert.equal(Number(dashboard.stats.revenue),121);assert.equal(Number(dashboard.stats.pending),121);
+ await db.exec(`set app.uid='66666666-6666-4666-8666-666666666666'`);
+ assert.equal((await call('gym_core_read','members',{})).total,0);
+ await assert.rejects(call('gym_core_read','profile',{id:member.id}));
+ await assert.rejects(call('gym_core_write','payment',{id:sub.id,amount:1,method:'cash',request_id:crypto.randomUUID()}));
+ await db.exec(`update tenant_users set role='Receptionist' where auth_user_id='44444444-4444-4444-8444-444444444444';set app.uid='44444444-4444-4444-8444-444444444444'`);
+ assert.equal((await call('gym_core_read','members',{})).total,0);
+ await assert.rejects(call('gym_core_write','member_archive',{id:member.id}));
+ await db.query('insert into gym_branch_access values($1,$2)',['33333333-3333-4333-8333-333333333333',branch]);
+ assert.equal((await call('gym_core_read','members',{})).total,1);
+ await assert.rejects(call('gym_core_write','plan_save',{name:'Forbidden'}));
+ }finally{await db.close();}
+});
