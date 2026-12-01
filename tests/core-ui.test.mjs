@@ -18,6 +18,7 @@ test('workspace handles empty dashboard, member form, errors and plan form',asyn
  d.querySelector('[data-nav=members]').click();await tick();d.querySelector('#add-member').click();
  const form=d.querySelector('dialog form');form.elements.first_name.value='Alice';form.elements.mobile.value='123456789';
  form.querySelector('button[type=submit]').click();await tick();await tick();assert.equal(saves[0].operation,'member_save');assert.equal(saves[0].payload.details.gender,'');
- d.querySelector('[data-nav=subscriptions]').click();await tick();d.querySelector('[data-section=plans]').click();await tick();d.querySelector('#add-plan').click();await tick();assert.ok(d.querySelector('form [name=max_freeze_days]'));
+ d.querySelector('[data-nav=subscriptions]').click();await tick();d.querySelector('[data-section=plans]').click();await tick();d.querySelector('#add-plan').click();await tick();assert.equal(d.querySelector('form [name=max_freeze_days]'),null);assert.equal(d.querySelector('form [name=code]'),null);assert.equal(d.querySelector('form [name=tax_percent]'),null);assert.equal(d.querySelector('form [name=name]').placeholder,'e.g. Monthly Fitness');
+ const planForm=d.querySelector('dialog form');planForm.elements.name.value='Monthly Fitness';planForm.querySelector('button[type=submit]').click();await tick();await tick();const planSave=saves.find(x=>x.operation==='plan_save');assert.ok(planSave);assert.match(planSave.payload.code,/^PLAN-/);assert.equal(planSave.payload.tax_percent,0);assert.deepEqual(planSave.payload.branch_ids,[]);
  w.close();
 });
