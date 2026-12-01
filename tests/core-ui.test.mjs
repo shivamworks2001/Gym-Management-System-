@@ -7,6 +7,14 @@ test('workspace handles empty dashboard, member form, errors and plan form',asyn
  const saves=[];const dom=new JSDOM(corePage,{url:'https://test/gym',runScripts:'dangerously',beforeParse(w){w.AbortSignal=AbortSignal;w.fetch=async(url,options={})=>{const r=new URL(url,'https://test').searchParams.get('resource');if(options.method==='POST'){const data=JSON.parse(options.body);saves.push(data);return {ok:true,json:async()=>({id:'saved-member'})};}const data=r==='context'?{user:{name:'Owner',role:'Super Admin'},branches:[{id:'branch1',name:'Main Branch'}],settings:{currency:'INR'}}:r==='dashboard'?{stats:{},previous_revenue:0,growth:[],revenue:[],attendance:[],distribution:[],recent_members:[],expirations:[],payments:[],activities:[]}:{rows:[],total:0};return {ok:true,json:async()=>data};};}});
  const w=dom.window,d=w.document;w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.remove();};
  await tick();await tick();assert.match(d.querySelector('#title').textContent,/Dashboard/);
+ const bell=d.querySelector('#notifications');bell.click();await tick();
+ assert.ok(d.querySelector('#notification-dropdown'));assert.equal(d.querySelector('dialog'),null);
+ assert.match(d.querySelector('#notification-dropdown').textContent,/No memberships expire/);
+ assert.equal(bell.getAttribute('aria-expanded'),'true');
+ d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert.equal(d.querySelector('#notification-dropdown'),null);assert.equal(d.activeElement,bell);
+ bell.click();await tick();d.querySelector('#title').click();assert.equal(d.querySelector('#notification-dropdown'),null);
+ bell.click();await tick();bell.click();assert.equal(bell.getAttribute('aria-expanded'),'false');
  d.querySelector('[data-nav=members]').click();await tick();d.querySelector('#add-member').click();
  const form=d.querySelector('dialog form');form.elements.first_name.value='Alice';form.elements.mobile.value='123456789';
  form.querySelector('button[type=submit]').click();await tick();await tick();assert.equal(saves[0].operation,'member_save');assert.equal(saves[0].payload.details.gender,'');
