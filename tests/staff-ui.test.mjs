@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {corePage} from '../worker/core-page.js';
+const tick=()=>new Promise(r=>setImmediate(r));
+test('staff directory opens forms, trainer fields and login controls',async()=>{
+const saves=[];const employee={id:'staff1',code:'EMP-TEST',first_name:'Alex',last_name:'One',employee_type:'Trainer',designation:'Trainer',status:'active',email:'alex@example.com',phone:'1234567890',branch_id:'branch1',details:{employment_type:'Full-time'},joining_date:'2026-12-01'};
+const dom=new JSDOM(corePage,{url:'https://test/gym',runScripts:'dangerously',beforeParse(w){w.AbortSignal=AbortSignal;w.fetch=async(url,options={})=>{const r=new URL(url,'https://test').searchParams.get('resource');if(options.method==='POST'){saves.push(JSON.parse(options.body));return {ok:true,json:async()=>employee};}const d=r==='context'?{user:{id:'owner',name:'Owner',role:'Super Admin'},branches:[{id:'branch1',name:'Main'}],settings:{currency:'INR'}}:url==='/api/gym/account'?{gym:{name:'Gym',status:'active'}}:r==='profile'?employee:r==='staff'?{rows:[employee],total:1}:r==='dashboard'&&url.includes('/staff?')?{total_staff:1,active_staff:1,total_trainers:1,active_trainers:1,on_leave:0,attendance:0,distribution:[],trainers:[],recent:[employee]}:r==='dashboard'?{stats:{},growth:[],revenue:[],attendance:[],distribution:[],recent_members:[],expirations:[],payments:[],activities:[]}:{rows:[],total:0};return {ok:true,json:async()=>d};};}});
+const w=dom.window,d=w.document;w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.remove();};
+await tick();await tick();d.querySelector('[data-nav="staff"]').click();await tick();await tick();assert.match(d.querySelector('#title').textContent,/Staff/);
+d.querySelector('[data-staff-tab="directory"]').click();await tick();await tick();assert.match(d.querySelector('#page').textContent,/EMP-TEST/);
+d.querySelector('#staff-add').click();const form=d.querySelector('dialog form');assert.ok(form);form.elements.employee_type.value='Trainer';form.elements.employee_type.dispatchEvent(new w.Event('change'));assert.equal(d.querySelector('#trainer-fields').hidden,false);for(const [k,v] of Object.entries({first_name:'Alex',phone:'1234567890',email:'alex@example.com',designation:'Trainer',timezone:'UTC'}))form.elements[k].value=v;form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();assert.equal(saves[0].operation,'staff_save');assert.equal(saves[0].payload.branch_id,'branch1');
+d.querySelector('[data-staff-profile]').click();await tick();await tick();d.querySelector('#employee-login').click();assert.ok(d.querySelector('[name="confirm_password"]'));d.querySelector('#staff-password-toggle').click();assert.equal(d.querySelector('[name="password"]').type,'text');dom.window.close();
+});

@@ -23,7 +23,7 @@ export async function gymApi(request, env, sb) {
   const auth=await sb(env,'/auth/v1/user',sessionToken);
   // Authenticate first; privileged queries are constrained to the verified user's ID.
   const privileged={...env,SUPABASE_PUBLISHABLE_KEY:env.SUPABASE_SECRET_KEY};
-  const members=await sb(privileged,'/rest/v1/tenant_users?auth_user_id=eq.'+encodeURIComponent(auth.id)+'&role=in.(Super%20Admin,Gym%20Owner,Branch%20Manager,Receptionist,Accountant)&select=id,tenant_id,name,email,status',null);
+  const members=await sb(privileged,'/rest/v1/tenant_users?auth_user_id=eq.'+encodeURIComponent(auth.id)+'&role=in.(Super%20Admin,Gym%20Owner,Branch%20Manager,Branch%20Admin,Gym%20Manager,Trainer,Receptionist,Accountant)&select=id,tenant_id,name,email,status',null);
   if(members.length!==1||members[0].status!=='active') return json({error:'No active Gym Super Admin account. Open your activation invitation first or contact the platform administrator.'},403);
   const member=members[0];
   const gyms=await sb(privileged,'/rest/v1/tenants?id=eq.'+encodeURIComponent(member.tenant_id)+'&select=tenant_code,name,status,plan_name,subscription_start_date,subscription_end_date,city',null);
