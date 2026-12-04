@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {corePage} from '../worker/core-page.js';
+const tick=()=>new Promise(r=>setImmediate(r));
+test('inquiries UI saves structured data and surfaces errors',async()=>{
+const saves=[];let fail=false;
+const dom=new JSDOM(corePage,{url:'https://test/gym',runScripts:'dangerously',beforeParse(w){w.AbortSignal=AbortSignal;w.fetch=async(url,opts={})=>{const resource=new URL(url,'https://test').searchParams.get('resource');if(opts.method==='POST'){saves.push(JSON.parse(opts.body));return {ok:!fail,json:async()=>fail?{error:'Duplicate phone number'}:{id:'saved'}};}
+const data=resource==='context'?{user:{name:'Owner',role:'Super Admin'},branches:[{id:'b1',name:'Main'}],settings:{}}:url==='/api/gym/account'?{gym:{name:'Gym',status:'active'}}:resource==='owners'?{rows:[{id:'u1',name:'Owner'}]}:url.includes('/inquiries')?(resource==='dashboard'?{total:0,new:0,interested:0,converted:0,due:0,inside:0}:{rows:[],total:0}):resource==='dashboard'?{stats:{},growth:[],revenue:[],attendance:[],distribution:[],recent_members:[],expirations:[],payments:[],activities:[]}:{rows:[],total:0};return {ok:true,json:async()=>data};};}});
+const w=dom.window,d=w.document;w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.remove();};await tick();await tick();d.querySelector('[data-nav=inquiries]').click();await tick();await tick();assert.match(d.querySelector('#title').textContent,/Visitor/);d.querySelector('#inquiry-add').click();await tick();const f=d.querySelector('dialog form');f.elements.first_name.value='Visitor';f.elements.phone.value='123456789';f.elements.assigned_to.value='u1';fail=true;f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();assert.match(d.querySelector('.form-error').textContent,/Duplicate/);fail=false;f.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await tick();await tick();assert.equal(saves[1].operation,'save');assert.equal(saves[1].payload.branch_id,'b1');assert.equal(saves[1].payload.assigned_to,'u1');assert.equal(d.querySelector('dialog'),null);dom.window.close();
+});
