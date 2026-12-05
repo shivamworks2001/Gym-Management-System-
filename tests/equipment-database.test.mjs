@@ -1,0 +1,42 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+test('equipment lifecycle, maintenance history, expenses and access isolation',async()=>{
+const db=new PGlite();try{
+await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.uid',true),'')::uuid$$;
+create table auth.users(id uuid primary key,email text,raw_app_meta_data jsonb);create table tenants(id uuid primary key,status text);create table tenant_users(id uuid primary key,tenant_id uuid,auth_user_id uuid,name text,role text,status text,updated_at timestamptz,activated_at timestamptz,email text,mobile_number text);create table tenant_settings(tenant_id uuid,currency text,timezone text);
+insert into tenants values('11111111-1111-4111-8111-111111111111','active');insert into tenant_users(id,tenant_id,auth_user_id,name,role,status) values('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444','Owner','Super Admin','active');set app.uid='44444444-4444-4444-8444-444444444444';`);
+for(const name of ['202611300005_gym_core.sql','202612020008_staff_management.sql','202612040010_equipment_assets.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+const call=async(fn,a,b={})=>(await db.query(`select ${fn}($1,$2::jsonb) result`,[a,JSON.stringify(b)])).rows[0].result;
+const c=await call('gym_staff_read','context');const branch=c.branches[0].id;
+
+const cat=await call('gym_equipment_write','category_save',{name:'Cardio',active:true});
+await assert.rejects(call('gym_equipment_write','category_save',{name:'cardio'}));
+const asset={name:'Treadmill',category_id:cat.id,branch_id:branch,serial_number:'SERIAL-1',purchase_cost:1000,purchase_date:'2026-01-01',status:'operational'};
+const e=await call('gym_equipment_write','equipment_save',asset);
+assert.equal((await call('gym_equipment_read','dashboard')).operational,1);
+await assert.rejects(call('gym_equipment_write','equipment_save',asset));
+const payload={equipment_id:e.id,kind:'repair',title:'Replace belt',due_date:'2026-01-02',request_id:crypto.randomUUID()};
+const job=await call('gym_equipment_write','job_save',payload);
+assert.equal((await call('gym_equipment_write','job_save',payload)).id,job.id);
+await assert.rejects(call('gym_equipment_write','retire',{id:e.id}),/open maintenance/);
+await assert.rejects(call('gym_equipment_write','equipment_save',{...asset,id:e.id,status:'retired'}),/open maintenance/);
+await call('gym_equipment_write','job_complete',{id:job.id,completed_on:'2026-01-03',completion_notes:'Replaced belt'});
+await assert.rejects(call('gym_equipment_write','job_save',{...payload,id:job.id}),/history/);
+const exp={equipment_id:e.id,job_id:job.id,amount:120,expense_date:'2026-01-03',description:'Belt and labour',request_id:crypto.randomUUID()};
+const expense=await call('gym_equipment_write','expense_save',exp);
+assert.equal((await call('gym_equipment_write','expense_save',exp)).id,expense.id);
+assert.equal(Number((await call('gym_equipment_read','dashboard')).expenses),120);
+await call('gym_equipment_write','expense_void',{id:expense.id,reason:'Incorrect amount'});
+assert.equal(Number((await call('gym_equipment_read','dashboard')).expenses),0);
+assert.equal((await call('gym_equipment_read','expenses')).rows[0].voided,true);
+await call('gym_equipment_write','retire',{id:e.id});
+assert.equal((await call('gym_equipment_read','jobs')).rows[0].status,'completed');
+await db.exec("update tenant_users set role='Receptionist'");
+assert.equal((await call('gym_equipment_read','list')).total,0);await assert.rejects(call('gym_equipment_read','profile',{id:e.id}),/Branch access/);
+await db.query('insert into gym_branch_access values($1,$2)',['33333333-3333-4333-8333-333333333333',branch]);
+assert.equal((await call('gym_equipment_read','list')).total,1);await assert.rejects(call('gym_equipment_write','expense_save',exp),/permission/);
+await db.exec("update tenant_users set role='Super Admin';insert into tenants values('99999999-9999-4999-8999-999999999999','active');update tenant_users set tenant_id='99999999-9999-4999-8999-999999999999'");
+assert.equal((await call('gym_equipment_read','list')).total,0);await assert.rejects(call('gym_equipment_write','equipment_save',{...asset,id:e.id}));
+}finally{await db.close();}});
