@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+import {corePage} from '../worker/core-page.js';
+test('request indicator tracks concurrent requests and clears after failure',async()=>{
+ const requests=[];
+ const dom=new JSDOM(corePage,{url:'https://test/gym',runScripts:'dangerously',beforeParse(w){w.AbortSignal=AbortSignal;w.fetch=()=>new Promise((resolve,reject)=>requests.push({resolve,reject}));}});
+ const w=dom.window,bar=w.document.querySelector('#request-progress');
+ assert.equal(bar.hidden,false);
+ assert.match(w.document.querySelector('#page').textContent,/Opening your workspace/);
+ const second=w.eval("loadingFetch('/test')").catch(()=>{});
+ requests[1].reject(new Error('Network unavailable'));await second;
+ assert.equal(bar.hidden,false);
+ requests[0].resolve({ok:true,status:200,json:async()=>({user:{name:'Owner',role:'Super Admin'},branches:[],settings:{}})});
+ await new Promise(r=>setImmediate(r));
+ assert.equal(w.document.querySelector('#page').getAttribute('aria-busy'),'true');
+ requests[2].reject(new Error('Network unavailable'));
+ await new Promise(r=>setImmediate(r));
+ assert.equal(bar.hidden,true);
+ assert.equal(w.document.querySelector('#page').getAttribute('aria-busy'),'false');
+ assert.match(w.document.querySelector('#page').textContent,/Network unavailable/);
+ w.close();
+});

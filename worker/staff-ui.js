@@ -1,7 +1,7 @@
 export const staffScript=String.raw`
 let staffContext,staffTab='overview',staffFilters={},staffOffset=0;
-async function staffApi(resource,params={}){const r=await fetch('/api/gym/staff?'+new URLSearchParams({resource,...params}),{signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to load staff');return d;}
-async function staffWrite(operation,payload){const r=await fetch('/api/gym/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation,payload}),signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to save');return d;}
+async function staffApi(resource,params={}){const r=await loadingFetch('/api/gym/staff?'+new URLSearchParams({resource,...params}),{signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to load staff');return d;}
+async function staffWrite(operation,payload){const r=await loadingFetch('/api/gym/staff',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation,payload}),signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to save');return d;}
 const staffManager=()=>['Super Admin','Gym Owner','Branch Admin','Gym Manager','Branch Manager'].includes(staffContext.user.role);
 const staffPayroll=()=>['Super Admin','Gym Owner','Accountant'].includes(staffContext.user.role);
 const staffOptions=(values,value)=>values.map(x=>'<option value="'+esc(x)+'" '+(x===value?'selected':'')+'>'+esc(x)+'</option>').join('');

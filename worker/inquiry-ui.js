@@ -3,8 +3,8 @@ let inquiryFilters={},inquiryOffset=0;
 const inquiryStatuses=['new','contacted','trial','interested','not_interested'];
 const inquirySources=['Walk-in','Phone','Website','Social media','Referral','Other'];
 const inquiryOptions=(values,value)=>values.map(v=>'<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(v.replaceAll('_',' '))+'</option>').join('');
-async function inquiryApi(resource,params={}){const r=await fetch('/api/gym/inquiries?'+new URLSearchParams({resource,...params}),{signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to load inquiries');return d;}
-async function inquiryWrite(operation,payload){const r=await fetch('/api/gym/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation,payload}),signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to save inquiry');return d;}
+async function inquiryApi(resource,params={}){const r=await loadingFetch('/api/gym/inquiries?'+new URLSearchParams({resource,...params}),{signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to load inquiries');return d;}
+async function inquiryWrite(operation,payload){const r=await loadingFetch('/api/gym/inquiries',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation,payload}),signal:AbortSignal.timeout(30000)}),d=await r.json();if(!r.ok)throw Error(d.error||'Unable to save inquiry');return d;}
 async function inquiryPage(seq){
  $('#title').textContent='Visitor & Inquiry Management';$('#crumb').textContent='Gym workspace / Visitors & Inquiries';
  const [stats,d]=await Promise.all([inquiryApi('dashboard',{branch_id:inquiryFilters.branch_id||''}),inquiryApi('list',{...inquiryFilters,offset:inquiryOffset})]);if(seq!==requestSeq)return;
