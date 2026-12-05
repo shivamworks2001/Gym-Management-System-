@@ -14,7 +14,9 @@ test('request indicator tracks concurrent requests and clears after failure',asy
  requests[0].resolve({ok:true,status:200,json:async()=>({user:{name:'Owner',role:'Super Admin'},branches:[],settings:{}})});
  await new Promise(r=>setImmediate(r));
  assert.equal(w.document.querySelector('#page').getAttribute('aria-busy'),'true');
- requests[2].reject(new Error('Network unavailable'));
+ requests[2].resolve({ok:true,json:async()=>({})});
+ await new Promise(r=>setImmediate(r));
+ requests[3].reject(new Error('Network unavailable'));
  await new Promise(r=>setImmediate(r));
  assert.equal(bar.hidden,true);
  assert.equal(w.document.querySelector('#page').getAttribute('aria-busy'),'false');
