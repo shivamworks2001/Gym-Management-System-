@@ -9,6 +9,7 @@ for (const failure of [false, true]) test(`Create gym click shows ${failure ? 's
   const dom = new JSDOM(html, { url: 'https://portal.test/', runScripts: 'dangerously', beforeParse(window) {
     window.AbortSignal = AbortSignal;
     window.fetch = async (url, options = {}) => {
+      if (url.startsWith('/api/platform-plans')) return {ok:true,json:async()=>({items:[{name:'Starter',currency:'INR',price:100}],total:1})};
       if (url === '/api/bootstrap') return { ok: true, json: async () => ({ user: null }) };
       if (url === '/api/gyms' && options.method === 'POST') {
         requests.push(JSON.parse(options.body));
@@ -20,6 +21,7 @@ for (const failure of [false, true]) test(`Create gym click shows ${failure ? 's
   const { window } = dom;
   await new Promise(resolve => setImmediate(resolve));
   window.Add();
+  await new Promise(resolve => setImmediate(resolve));
   const form = window.document.querySelector('#gf');
   for (const input of form.querySelectorAll('input')) input.value = input.type === 'date' ? (input.name.includes('end') ? '2027-11-28' : '2026-11-28') : input.name.includes('email') ? 'test@example.com' : 'Test';
   for (const input of form.querySelectorAll('[autocomplete=new-password]')) input.value='Test-password-123';
